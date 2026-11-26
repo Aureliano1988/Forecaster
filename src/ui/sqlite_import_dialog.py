@@ -88,7 +88,7 @@ class SQLiteImportDialog(QDialog):
         btn_open.clicked.connect(self._on_open_db)
         file_row.addWidget(btn_open)
         self._lbl_db = QLabel("База данных не выбрана")
-        self._lbl_db.setStyleSheet("color: #555;")
+        self._lbl_db.setProperty("muted", True)
         file_row.addWidget(self._lbl_db, stretch=1)
         root.addLayout(file_row)
 
@@ -141,7 +141,7 @@ class SQLiteImportDialog(QDialog):
         splitter.setStretchFactor(1, 2)
 
         self._lbl_info = QLabel("")
-        self._lbl_info.setStyleSheet("color: #555;")
+        self._lbl_info.setProperty("muted", True)
         root.addWidget(self._lbl_info)
 
         # ── Buttons ─────────────────────────────────────────────────────

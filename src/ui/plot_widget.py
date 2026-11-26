@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from src.ui.themed_plot import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.widgets import LassoSelector
 from PySide6.QtWidgets import QVBoxLayout, QWidget

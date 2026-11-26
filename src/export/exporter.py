@@ -105,8 +105,7 @@ def _deserialise_well_analysis_scenarios(raw: list) -> list:
     return scenarios
 
 
-def save_fcst_file(
-    path: str | Path,
+def project_payload(
     scenarios,                                # list[ForecastScenario]
     source_files: list[str] | str = "",
     project_name: str = "",
@@ -118,16 +117,13 @@ def save_fcst_file(
     well_coords_mapping: dict | None = None,
     well_coords_delimiters: dict | None = None,
     sqlite_sources: list[dict] | None = None,
-) -> None:
-    """Save all forecast scenarios to a .fcst v2.0 JSON file.
+) -> dict:
+    """Build all persistable project state, without volatile save timestamps.
 
     Each scenario stores its name, selected wells, and all fitted method
     results.  Source data file paths are preserved so they can be reloaded
     automatically when the project is opened.
     """
-    import json
-    from datetime import datetime, timezone
-
     # Normalise to list (accept legacy callers passing a plain string)
     if isinstance(source_files, str):
         source_files = [source_files] if source_files else []
@@ -148,7 +144,6 @@ def save_fcst_file(
 
     data = {
         "version": "2.0",
-        "created": datetime.now(timezone.utc).isoformat(),
         "project_name": project_name,
         "source_files": source_files,
         "stoiip": stoiip,
@@ -163,10 +158,31 @@ def save_fcst_file(
         "well_coords_delimiters": well_coords_delimiters or {},
         "sqlite_sources": sqlite_sources or [],
     }
-    Path(path).write_text(
-        json.dumps(data, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    return data
+
+
+def save_fcst_file(path: str | Path, *args, **kwargs) -> None:
+    """Write a v2.0 project using the same payload as dirty-state comparisons."""
+    import json
+    import os
+    import tempfile
+    from datetime import datetime, timezone
+
+    data = project_payload(*args, **kwargs)
+    data["created"] = datetime.now(timezone.utc).isoformat()
+    path = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.resolve().parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
 
 
 def _deserialise_results(raw_results: dict) -> dict:

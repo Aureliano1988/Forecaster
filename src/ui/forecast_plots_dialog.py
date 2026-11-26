@@ -10,7 +10,7 @@ import io
 
 import numpy as np
 import pandas as pd
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from src.ui.themed_plot import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter as _FuncFormatter
 from PySide6.QtCore import Qt
@@ -338,7 +338,7 @@ class ForecastPlotsDialog(QDialog):
         else:
             res_parts.append("HCPV=—")
         lbl_res = QLabel(", ".join(res_parts))
-        lbl_res.setStyleSheet("color: gray; font-size: 10px;")
+        lbl_res.setProperty("muted", True)
         lbl_res.setWordWrap(True)
         ctrl_lay.addWidget(lbl_res)
 

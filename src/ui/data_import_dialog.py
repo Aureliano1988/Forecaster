@@ -149,7 +149,7 @@ class DataImportDialog(QDialog):
             multi = QLabel(
                 f"Назначение будет применено ко всем {n_files} выбранным файлам."
             )
-            multi.setStyleSheet("color: #555;")
+            multi.setProperty("muted", True)
             root.addWidget(multi)
 
         # ── Table ───────────────────────────────────────────────────────────

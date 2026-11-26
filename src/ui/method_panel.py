@@ -148,6 +148,7 @@ class MethodPanel(QWidget):
 
         # ── Action buttons ───────────────────────────────────────────────────
         self.btn_build = QPushButton("Построить прогноз")
+        self.btn_build.setProperty("role", "primary")
         self.btn_edit  = QPushButton("Редактировать тренд")
         self.btn_edit.setCheckable(True)
         self.btn_edit.setEnabled(False)   # enabled after a trend is built

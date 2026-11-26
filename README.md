@@ -100,3 +100,121 @@ Liquid and cumulative values are computed automatically.
 ## License
 
 Internal use only.
+
+## Windows releases and updates
+
+Build on Windows using Python 3.14 with the dependencies from `requirements-dev.txt`.
+The release command uses `python` from PATH; pass `-Python` to select another interpreter.
+The historical `venv` directory may refer to a different machine; recreate it before using it.
+
+```powershell
+python -m pip install -r requirements-dev.txt
+.\scripts\release.ps1 -Version 1.0.2 -NotesFile .\release-notes\1.0.2.txt
+```
+
+The command creates `releases\1.0.2\Forecaster.exe`, `install.ps1`, `install.cmd`,
+`release.json`, and a `version.txt` snapshot. The root `releases\version.txt` contains
+all release descriptions in descending version order. Version headings are
+`## 1.0.0 | YYYY-MM-DD`, followed by plain-text descriptions.
+Choose a new numeric `major.minor.patch` and notes file for every release.
+The packaged version and Windows EXE metadata are stamped from `-Version`; source-mode
+version comes from `app_version.json`. Do not change the `.fcst` format version for releases.
+
+Double-click `install.cmd` to install without administrator privileges to
+`%LOCALAPPDATA%\Programs\Forecaster`. Desktop and current-user Start menu shortcuts
+point to the stable `Forecaster.exe` path. To install with PowerShell:
+
+```powershell
+.\releases\1.0.2\install.ps1
+```
+
+For development, use the local `releases` directory as the update folder:
+
+```powershell
+$env:FORECASTER_UPDATE_ROOT = Join-Path $PWD "releases"
+python main.py
+```
+
+This environment override applies only to source mode. Source mode can test discovery,
+release notes and the notification indicator, but never replaces Python or source files.
+In the EXE, choose **Настройки → Папка обновлений…** to select the local folder for testing.
+The setting persists for this Windows user; change it back before production use.
+The production default is `M:\Library\MANUALS\Forecaster`; UNC paths are also accepted.
+
+The **Обновить** button checks manually; background checks run after startup and hourly.
+Its background becomes `#00AD87` when a newer complete release is found. Offline folders
+do not block the UI or app exit. Automatic checks never install or display modal prompts.
+Installing shows all notes since the current release. Save/Discard/Cancel and save failures
+are respected. The app is not relaunched automatically: after installation a native
+**Приложение обновлено** message confirms completion. Open it manually from the refreshed
+Desktop or Start menu shortcut, then open your saved project if needed.
+
+The update is copied and checksum-verified locally before shutdown. A bundled helper waits
+for the app to exit, replaces the managed installation with rollback protection, and removes
+the old EXE after successful installation. A portable/shared EXE is never deleted.
+Failures are logged to `%LOCALAPPDATA%\Forecaster\update.log`; failed staging is retained
+under `%LOCALAPPDATA%\Forecaster\Updates` for diagnosis and may be removed when no update is running.
+Close other running Forecaster instances if Windows reports that the EXE is locked.
+
+Checksums protect against corruption, not a malicious publisher. Only configure a trusted,
+access-controlled release folder. Scripts request a process-scoped execution policy; corporate
+PowerShell or antivirus restrictions still apply and may require IT assistance. No global
+execution policy is changed.
+
+The builder publishes via staging and a destination lock, then atomically replaces the root
+changelog. Never overwrite an existing release or copy EXEs into visible version folders
+while clients are checking them. To publish directly to an authorized shared destination,
+pass `-OutputRoot` explicitly. A crash may leave `.publish.lock` or hidden staging files;
+remove them only after verifying that no publisher is running. Generated release folders
+and EXEs are ignored by Git.
+
+### Validation
+
+```powershell
+python -m unittest discover -s tests -v
+python -m compileall -q main.py src scripts tests
+```
+
+Qt tests run offscreen and isolate settings. Optional real-installer tests use only temporary
+installation/shortcut locations:
+
+```powershell
+$env:FORECASTER_TEST_RELEASE = (Resolve-Path .\releases\1.0.2).Path
+python -m unittest tests.test_windows_installer -v
+```
+
+For an end-to-end UI check, install an older local test release, publish a newer one to the
+same local root, and check the green button, notes, save cancellation, update, completion
+message, and refreshed Desktop/Start menu shortcuts.
+
+### Themes and monthly vintage production (1.0.1)
+
+Use **Настройки → Тема → Светлая / Тёмная / Системная** to change the appearance immediately.
+The choice is saved per user. System mode follows Windows/Qt's reported color scheme and
+reacts to changes. Dark mode uses grey figure/axes surfaces, light labels, matching legends,
+and themed exports across all embedded plots. Semantic series colours remain distinguishable.
+Buttons and panels use the corporate black/grey/white palette with `#00AD87` accents and
+restrained elevation; the main side panels scroll on smaller screens.
+
+The vintage dialog groups wells by their first positive production **year**, but plots
+production at **monthly** resolution with month/year labels. The well-count mode remains
+yearly. ISO dates from CSV and SQLite are now parsed year-first rather than reinterpreting
+months as January days. Reopen existing projects to reload their source data with corrected
+dates; rebuild saved forecasts if they were fitted against incorrectly parsed history.
+
+The 1.0.1 release remains in `releases\1.0.1`; `releases\version.txt` retains the full history.
+
+### Update completion and shortcuts (1.0.2)
+
+Updates no longer attempt to launch the new app or reopen a project. After successful
+installation and shortcut verification, the local helper shows **Приложение обновлено**.
+Failed/cancelled updates never show this success message.
+
+Every installation/update refreshes both current-user shortcuts: target EXE, working
+directory, embedded icon, and version description. Old command-line arguments are cleared,
+and Explorer is notified to refresh the links without clearing its global icon cache.
+
+**One-time transition:** versions 1.0.0/1.0.1 embed their old updater helper and installer.
+Close Forecaster and run `releases\1.0.2\install.cmd` once to pick up the new update behavior
+and shortcut refresh logic. Updates initiated by 1.0.2 and later use notification-only
+completion. Earlier release archives are intentionally unchanged.

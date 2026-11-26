@@ -20,6 +20,8 @@ dist/
 *.exe
 *.pkg
 *.spec
+!main.spec
+releases/
 
 # Installer scripts (generated / local)
 build_installer.bat

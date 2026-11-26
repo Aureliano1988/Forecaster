@@ -169,7 +169,7 @@ class WellCoordsDialog(QDialog):
         btn_open.clicked.connect(self._on_open_file)
         file_row.addWidget(btn_open)
         self._lbl_file = QLabel("Файл не выбран")
-        self._lbl_file.setStyleSheet("color: #555;")
+        self._lbl_file.setProperty("muted", True)
         file_row.addWidget(self._lbl_file, stretch=1)
         root.addLayout(file_row)
 
@@ -195,7 +195,7 @@ class WellCoordsDialog(QDialog):
         info = QLabel(
             "Назначьте столбцы: <b>Скважина</b>, <b>X</b>, <b>Y</b>."
         )
-        info.setStyleSheet("color: #555;")
+        info.setProperty("muted", True)
         root.addWidget(info)
 
         # ── Buttons ─────────────────────────────────────────────────────

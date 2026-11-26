@@ -262,14 +262,25 @@ def _rename_columns(df: pd.DataFrame) -> pd.DataFrame:
 def _parse_dates(df: pd.DataFrame) -> pd.DataFrame:
     if COL_DATE not in df.columns:
         return df
-    # Try dayfirst=True (DD.MM.YYYY / DD/MM/YYYY) first, then dayfirst=False
-    # (M/D/YYYY).  Pick whichever produces fewer NaT values.
     raw = df[COL_DATE]
-    dt_day = pd.to_datetime(raw, dayfirst=True, errors="coerce")
-    dt_month = pd.to_datetime(raw, dayfirst=False, errors="coerce")
+    if pd.api.types.is_datetime64_any_dtype(raw):
+        return df
+    # SQLite and ISO CSVs use YYYY-MM-DD. dayfirst=True silently turns
+    # 2023-02-01 into January 2, collapsing twelve production months to January.
+    text = raw.astype("string").str.strip()
+    iso = text.str.match(r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:[ T].*)?$", na=False)
+    iso_text = text.where(iso).str.replace(
+        r"^(\d{4})[/.](\d{1,2})[/.](\d{1,2})", r"\1-\2-\3", regex=True,
+    )
+    dt_iso = pd.to_datetime(iso_text, format="ISO8601", errors="coerce")
+    # Non-ISO input retains Russian day-first preference, with a US fallback.
+    other = text.where(~iso)
+    dt_day = pd.to_datetime(other, format="mixed", dayfirst=True, errors="coerce")
+    dt_month = pd.to_datetime(other, format="mixed", dayfirst=False, errors="coerce")
     nat_day = dt_day.isna().sum()
     nat_month = dt_month.isna().sum()
-    df[COL_DATE] = dt_day if nat_day <= nat_month else dt_month
+    fallback = dt_day if nat_day <= nat_month else dt_month
+    df[COL_DATE] = dt_iso.where(iso, fallback)
     return df
 
 

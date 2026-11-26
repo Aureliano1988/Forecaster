@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
     QMessageBox,
+    QScrollArea,
     QStatusBar,
     QWidget,
 )
@@ -52,12 +53,13 @@ from src.forecasting.monthly import (
 from src.ui.data_panel import DataPanel
 from src.ui.method_panel import MethodPanel
 from src.ui.plot_widget import PlotWidget
+from src.version import APP_VERSION
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Displacement Forecaster")
+        self.setWindowTitle(f"Displacement Forecaster {APP_VERSION}")
         self.resize(1280, 700)
 
         # ── State ────────────────────────────────────────────────────────────
@@ -125,9 +127,20 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         layout = QHBoxLayout(central)
-        layout.addWidget(self.data_panel)
+        # Keep the controls usable at smaller display sizes with the raised UI.
+        self.data_scroll = QScrollArea()
+        self.data_scroll.setWidgetResizable(True)
+        self.data_scroll.setWidget(self.data_panel)
+        self.data_scroll.setMinimumWidth(230)
+        self.data_scroll.setMaximumWidth(320)
+        self.method_scroll = QScrollArea()
+        self.method_scroll.setWidgetResizable(True)
+        self.method_scroll.setWidget(self.method_panel)
+        self.method_scroll.setMinimumWidth(280)
+        self.method_scroll.setMaximumWidth(345)
+        layout.addWidget(self.data_scroll)
         layout.addWidget(self.plot_widget, stretch=1)
-        layout.addWidget(self.method_panel)
+        layout.addWidget(self.method_scroll)
         self.setCentralWidget(central)
 
         self.status = QStatusBar()
@@ -208,88 +221,78 @@ class MainWindow(QMainWindow):
         self.data_panel.scenario_changed.connect(self._on_scenario_combo_changed)
         self.data_panel.chk_active_wells.stateChanged.connect(self._on_plot_data)
         self.method_panel.cmb_dca_mode.currentIndexChanged.connect(self._on_plot_data)
+        self._saved_project_snapshot = self._project_snapshot()
+        self._update_staging = None
+        from src.ui.update_controller import UpdateController
+        self._updater = UpdateController(self)
 
     # ── Application close
 
-    def closeEvent(self, event) -> None:
-        """Ask to save before quitting (handles both the X button and Quit action)."""
-        has_work = (
-            bool(self._saved_results)
-            or any(s.results for s in self._scenarios)
-            or (self.df is not None and not self._current_save_path)
+    def _project_snapshot(self) -> str:
+        """Compare exactly the fields written to disk, including live dialog edits."""
+        import json
+        from src.export.exporter import project_payload
+        self._commit_active_scenario()
+        self._sync_well_analysis_scenarios()
+        payload = project_payload(
+            self._scenarios, self._source_files,
+            project_name=self._project_name, stoiip=self._stoiip, hcpv=self._hcpv,
+            well_analysis_scenarios=self._well_analysis_scenarios,
+            col_mapping=self._col_mapping, well_coords_path=self._well_coords_path,
+            well_coords_mapping=self._well_coords_mapping,
+            well_coords_delimiters=self._well_coords_delimiters,
+            sqlite_sources=self._sqlite_sources,
         )
-        if not has_work:
-            event.accept()
-            return
+        return json.dumps(payload, sort_keys=True, ensure_ascii=False)
 
+    def _confirm_save_changes(self, title: str = "Выход") -> bool:
+        if self._project_snapshot() == self._saved_project_snapshot:
+            return True
         reply = QMessageBox.question(
             self,
-            "Выход",
-            "Сохранить изменения перед выходом?",
+            title,
+            "Сохранить изменения проекта?",
             QMessageBox.StandardButton.Save |
             QMessageBox.StandardButton.Discard |
             QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Save,
         )
         if reply == QMessageBox.StandardButton.Cancel:
-            event.ignore()
-            return
+            return False
         if reply == QMessageBox.StandardButton.Save:
-            if self._current_save_path:
-                if not self._do_save(self._current_save_path):
-                    event.ignore()
-                    return
-            else:
+            path = self._current_save_path
+            if not path:
                 from PySide6.QtWidgets import QFileDialog
                 path, _ = QFileDialog.getSaveFileName(
                     self, "Сохранить проект", "",
                     "Forecast file (*.fcst);;All files (*)"
                 )
                 if not path:
-                    event.ignore()
-                    return
-                if not self._do_save(path):
-                    event.ignore()
-                    return
-                self._current_save_path = path
+                    return False
+            return self._do_save(path)
+        return True
+
+    def closeEvent(self, event) -> None:
+        """Commit an approved update only at the final accepted shutdown."""
+        if self._update_staging is not None:
+            try:
+                (self._update_staging / "commit").write_text("approved", encoding="ascii")
+            except OSError as exc:
+                QMessageBox.critical(self, "Обновление", str(exc))
+                event.ignore()
+                return
+        elif not self._confirm_save_changes():
+            event.ignore()
+            return
+        self._updater.stop()
         event.accept()
 
     # ── Close project ──────────────────────────────────
 
     def _on_close_project(self) -> None:
         """Return to the initial empty state, prompting to save if needed."""
-        has_work = (
-            bool(self._saved_results)
-            or any(s.results for s in self._scenarios)
-            or (self.df is not None and not self._current_save_path)
-        )
-        if has_work:
-            reply = QMessageBox.question(
-                self,
-                "Закрыть проект",
-                "Сохранить изменения перед закрытием проекта?",
-                QMessageBox.StandardButton.Save |
-                QMessageBox.StandardButton.Discard |
-                QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Save,
-            )
-            if reply == QMessageBox.StandardButton.Cancel:
-                return
-            if reply == QMessageBox.StandardButton.Save:
-                if self._current_save_path:
-                    if not self._do_save(self._current_save_path):
-                        return
-                else:
-                    from PySide6.QtWidgets import QFileDialog
-                    path, _ = QFileDialog.getSaveFileName(
-                        self, "Сохранить проект", "",
-                        "Forecast file (*.fcst);;All files (*)"
-                    )
-                    if not path:
-                        return  # user cancelled the save dialog
-                    if not self._do_save(path):
-                        return
-                    self._current_save_path = path
+        if not self._confirm_save_changes("Закрыть проект"):
+            return
 
         # ── Reset to initial state ──────────────────────────────
         self._exit_edit_mode()
@@ -303,6 +306,7 @@ class MainWindow(QMainWindow):
         self._project_name          = ""
         self._fit_result_text       = ""
         self._source_files          = []
+        self._col_mapping           = {}
         self._current_save_path     = ""
         self._act_project_info.setEnabled(False)
         self._saved_results         = {}
@@ -330,6 +334,7 @@ class MainWindow(QMainWindow):
 
         self._refresh_scenario_combo()
         self._on_plot_data()
+        self._saved_project_snapshot = self._project_snapshot()
         self.status.showMessage("Проект закрыт", 3000)
 
     # ── Load ───────────────────────────────────────────────────────────────
@@ -632,7 +637,7 @@ class MainWindow(QMainWindow):
 
     def _update_window_title(self) -> None:
         """Reflect the current project name + active scenario in the title bar."""
-        title = "Displacement Forecaster"
+        title = f"Displacement Forecaster {APP_VERSION}"
         if self._project_name:
             title += f" — {self._project_name}"
         if len(self._scenarios) > 1 and 0 <= self._active_scenario_idx < len(self._scenarios):
@@ -2806,6 +2811,13 @@ class MainWindow(QMainWindow):
         if not fcst_path:
             return
 
+        self._open_project(fcst_path)
+
+    def _open_project(self, fcst_path: str) -> None:
+        """Open from either the menu or a restart command-line argument."""
+        import os
+        if not self._confirm_save_changes("Открыть проект"):
+            return
         from src.export.exporter import load_fcst_file
         try:
             project = load_fcst_file(fcst_path)
@@ -2948,6 +2960,7 @@ class MainWindow(QMainWindow):
             f"Проект загружен: {n_sc} сценариев, {total_results} рез-в."
             + (f", {n_rows} стр. данных" if n_rows else ""), 6000
         )
+        self._saved_project_snapshot = self._project_snapshot()
 
     def _on_save(self) -> None:
         """Save to the current project file (silent); open dialog if no file set."""
@@ -3008,6 +3021,8 @@ class MainWindow(QMainWindow):
                 sqlite_sources=self._sqlite_sources,
             )
             self._act_project_info.setEnabled(True)
+            self._current_save_path = path
+            self._saved_project_snapshot = self._project_snapshot()
             self._refresh_forecast_plots()
             self.status.showMessage(f"Проект сохранён: {path}", 5000)
             return True

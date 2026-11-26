@@ -14,7 +14,7 @@ import io
 import numpy as np
 import pandas as pd
 import matplotlib.dates as mdates
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from src.ui.themed_plot import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -50,7 +50,7 @@ class WellVintageDialog(QDialog):
 
     def __init__(self, df: pd.DataFrame, parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Группировка скважин по годам ввода")
+        self.setWindowTitle("Группировка по году ввода — помесячная добыча")
         self.resize(1300, 700)
         self._df = df
         self._phase: str = "oil"
@@ -127,8 +127,9 @@ class WellVintageDialog(QDialog):
         left_lay.addWidget(grp_wells)
 
         # Display mode
-        self._rb_production = QRadioButton("Добыча")
-        self._rb_well_count = QRadioButton("Кол-во скважин")
+        self._rb_production = QRadioButton("Добыча по месяцам")
+        self._rb_well_count = QRadioButton("Кол-во скважин по годам ввода")
+        self._rb_production.setToolTip("Каждый слой — год начала добычи скважин; по оси X — месяцы добычи.")
         self._rb_qo_wor = QRadioButton("Qo vs ВНФ")
         self._rb_production.setChecked(True)
         left_lay.addWidget(self._rb_production)
@@ -190,6 +191,15 @@ class WellVintageDialog(QDialog):
         sub = self._df
         if COL_WORK_TYPE in sub.columns:
             sub = sub[sub[COL_WORK_TYPE] == WORK_TYPE_OIL]
+        # Report dates may use different days for the same production month
+        # (e.g. month start versus month end across imported files).
+        sub = sub.copy()
+        if COL_DATE in sub.columns:
+            sub[COL_DATE] = (
+                pd.to_datetime(sub[COL_DATE], errors="coerce")
+                .dt.to_period("M").dt.to_timestamp()
+            )
+            sub = sub.dropna(subset=[COL_DATE])
         self._df_prod = sub
 
         # ── Vectorised vintage-year computation (one groupby for all wells) ──
@@ -302,7 +312,9 @@ class WellVintageDialog(QDialog):
         Build a shared calendar-date axis and a production array per vintage year.
 
         Returns (dates, {year: array}) where the arrays are aligned to *dates*
-        and zeros fill months with no production for a given group.
+        and zeros fill observed dates with no production for a given group.
+        Entirely unreported months are not inserted: the area connects the
+        available observations, including data sampled once per year.
         Returns None when there is no usable data.
         """
         prod_col = COL_GAS if self._phase == "gas" else COL_OIL
@@ -329,6 +341,7 @@ class WellVintageDialog(QDialog):
         pivot = (
             sub.groupby([COL_DATE, "_vintage"])[prod_col]
             .sum()
+            .astype(float)
             .unstack(fill_value=0.0)
             .sort_index()
         )
@@ -378,6 +391,10 @@ class WellVintageDialog(QDialog):
 
         date_nums = mdates.date2num(dates)
         layers = [arrays[yr] for yr in years]
+        if len(dates) == 1:
+            # A single x coordinate produces a zero-width, invisible polygon.
+            date_nums = mdates.date2num([dates[0], dates[0] + pd.offsets.MonthBegin(1)])
+            layers = [np.repeat(layer, 2) for layer in layers]
         colors = [_COLORS[i % len(_COLORS)] for i in range(len(years))]
 
         ax.stackplot(
@@ -387,16 +404,23 @@ class WellVintageDialog(QDialog):
         )
 
         ax.xaxis_date()
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-        ax.xaxis.set_major_locator(mdates.YearLocator())
+        # Cohorts are annual, but the production timeline remains monthly.
+        month_span = (dates[-1].year - dates[0].year) * 12 + dates[-1].month - dates[0].month + 1
+        minimum_interval = max(1, (month_span + 15) // 16)
+        interval = next((value for value in (1, 2, 3, 6, 12, 24, 60, 120)
+                         if value >= minimum_interval), minimum_interval)
+        locator = mdates.MonthLocator(interval=interval)
+        ax.xaxis.set_major_locator(locator)
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%m.%Y"))
+        ax.xaxis.set_minor_locator(mdates.MonthLocator())
         self._fig.autofmt_xdate(rotation=45, ha="right")
 
         y_lbl = "Газ, м\u00b3/мес" if self._phase == "gas" else "Нефть, т/мес"
         ax.set_ylabel(y_lbl)
-        ax.set_xlabel("Дата")
+        ax.set_xlabel("Месяц добычи")
         n_wells = len([w for w in selected if w in self._vintage_cache])
         ax.set_title(
-            f"Группировка скважин по годам ввода  ({n_wells} скв., {len(years)} групп)"
+            f"Помесячная добыча по годам ввода  ({n_wells} скв., {len(years)} групп)"
         )
 
         from src.ui.legend_helper import fit_legend

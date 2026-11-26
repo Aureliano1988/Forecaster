@@ -12,7 +12,7 @@ from __future__ import annotations
 import io
 
 import numpy as np
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from src.ui.themed_plot import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.path import Path
 from matplotlib.widgets import LassoSelector
@@ -85,7 +85,7 @@ class WellLocationDialog(QDialog):
         root.addWidget(self._canvas, stretch=1)
 
         self._lbl_info = QLabel("")
-        self._lbl_info.setStyleSheet("color: #555;")
+        self._lbl_info.setProperty("muted", True)
         root.addWidget(self._lbl_info)
 
         if self._selection_mode:
@@ -102,7 +102,7 @@ class WellLocationDialog(QDialog):
             btn_clear_sel.clicked.connect(self._on_clear_selection)
             sel_row.addWidget(btn_clear_sel)
             self._lbl_selected = QLabel("")
-            self._lbl_selected.setStyleSheet("color: #555;")
+            self._lbl_selected.setProperty("muted", True)
             sel_row.addWidget(self._lbl_selected)
             sel_row.addStretch()
             root.addLayout(sel_row)

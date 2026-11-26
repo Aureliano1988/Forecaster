@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from src.ui.themed_plot import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter as _FuncFormatter
 from PySide6.QtCore import Qt
@@ -34,17 +34,15 @@ class _MetricCard(QFrame):
     def __init__(self, label: str, value: str = "—", parent=None) -> None:
         super().__init__(parent)
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet(
-            "QFrame { background: #f5f5f5; border: 1px solid #ccc; border-radius: 4px; }"
-        )
+        self.setProperty("card", True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(2)
         self._lbl = QLabel(label)
-        self._lbl.setStyleSheet("font-size: 9px; color: #666;")
+        self._lbl.setProperty("muted", True)
         self._lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._val = QLabel(value)
-        self._val.setStyleSheet("font-size: 14px; font-weight: bold;")
+        self._val.setProperty("metric", True)
         self._val.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._lbl)
         lay.addWidget(self._val)

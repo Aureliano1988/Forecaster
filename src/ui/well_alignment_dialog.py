@@ -18,7 +18,7 @@ import io
 
 import numpy as np
 import pandas as pd
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from src.ui.themed_plot import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -143,7 +143,7 @@ class WellAlignmentDialog(QDialog):
 
         self._lbl_sc = QLabel("")
         self._lbl_sc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._lbl_sc.setStyleSheet("font-size: 9px; color: #555;")
+        self._lbl_sc.setProperty("muted", True)
         left_lay.addWidget(self._lbl_sc)
 
         # Phase + mode on one row

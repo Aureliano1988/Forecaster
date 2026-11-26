@@ -35,12 +35,15 @@ def install_hover_tooltip(canvas, figure) -> None:
         except Exception:
             pass
         # Old annotation was on a cleared/different axes — create a new one
+        from src.ui.theme import COLORS, get_theme_manager
+        manager = get_theme_manager()
+        colors = manager.colors if manager else COLORS["light"]
         _state["annot"] = ax.annotate(
             "",
             xy=(0, 0),
             xytext=(15, 15),
             textcoords="offset points",
-            bbox=dict(boxstyle="round,pad=0.3", fc="wheat", alpha=0.9),
+            bbox=dict(boxstyle="round,pad=0.4", fc=colors["surface"], ec=colors["border"], alpha=0.95),
             fontsize=8,
             zorder=100,
             annotation_clip=False,
