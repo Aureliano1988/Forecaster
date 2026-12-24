@@ -124,6 +124,20 @@ class DataPanel(QWidget):
         self.btn_criteria.clicked.connect(self.criteria_requested.emit)
         self.btn_map.clicked.connect(self.map_selection_requested.emit)
         self.well_list.itemSelectionChanged.connect(self._on_selection)
+        from src.ui.help_support import set_control_tips
+        self.setProperty("helpChapter", "selection")
+        set_control_tips(self, {
+            "btn_load": "Загрузить CSV / Excel; можно выбрать несколько совместимых файлов.",
+            "btn_load_db": "Выбрать базу SQLite, месторождения и объекты истории добычи.",
+            "cmb_scenario": "Активный сценарий прогноза: его скважины и результаты показаны в главном окне.",
+            "well_list": "Выберите скважины для графика и прогноза. Ctrl — несколько, Shift — диапазон.",
+            "btn_select_all": "Выбрать все скважины в списке.",
+            "btn_select_none": "Очистить выбор скважин.",
+            "btn_filter": "Выбрать скважины по текстовому файлу: одно имя на строку.",
+            "btn_criteria": "Отобрать скважины по рассчитанным критериям истории.",
+            "btn_map": "Выбрать скважины контуром на карте. Требуются координаты.",
+            "chk_active_wells": "Показать активный фонд на второй оси графика.",
+        })
 
     # ── Public ───────────────────────────────────────────────────────────────
 

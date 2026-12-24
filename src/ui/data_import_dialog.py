@@ -117,6 +117,8 @@ class DataImportDialog(QDialog):
 
         self._build_ui(n_files)
         self._populate_table()
+        from src.ui.help_support import install_help
+        install_help(self, "import")
 
     # ── Public API ──────────────────────────────────────────────────────────
 
@@ -202,6 +204,7 @@ class DataImportDialog(QDialog):
         for col_idx, col_name in enumerate(orig_cols):
             # ── Row 0: assignment combobox ────────────────────────────────
             combo = QComboBox()
+            combo.setToolTip("Назначить параметр этому исходному столбцу или не использовать его.")
             combo.setSizePolicy(
                 QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
             )

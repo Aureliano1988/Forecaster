@@ -52,6 +52,8 @@ class TrendParamDialog(QDialog):
         root.addWidget(self._form_container)
 
         self._fields: dict[str, QLineEdit] = {}
+        from src.ui.help_support import install_help
+        install_help(self, "plotting")
 
     # ── Public ──────────────────────────────────────────────────────────────
 
@@ -90,6 +92,7 @@ class TrendParamDialog(QDialog):
 
         for name, val in params.items():
             edit = QLineEdit(f"{float(val):.6g}")
+            edit.setToolTip(f"Коэффициент {name}: применяется по Enter или при выходе из поля.")
             edit.setValidator(validator)
             edit.setMinimumWidth(140)
             edit.editingFinished.connect(self._on_any_changed)

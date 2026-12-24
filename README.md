@@ -101,6 +101,37 @@ Liquid and cumulative values are computed automatically.
 
 Internal use only.
 
+## In-app help and tooltips
+
+Version 1.0.3 includes Russian tooltips for the main panels, forecasting parameters,
+scenario actions, analysis controls, graph navigation, and export buttons.
+Detailed existing explanations are retained.
+
+Open **Справка → Содержание… (F1)** for the offline guide. Its 20 chapters cover importing
+and selecting wells, forecasting and trend editing, forecast scenarios, reservoir inputs,
+adjusted production and its separate scenario system, annual cohorts/monthly production,
+diagnostics, maps, dashboards, comparison, export, project files, themes, and updates.
+
+In the main analysis dialogs, the **Справка** button or **F1** opens the relevant chapter.
+In the main window, F1 follows the panel in focus. In help, **Ctrl+F** focuses the
+title/body chapter search; **Esc** closes only help. Internal links navigate between
+chapters without internet access. The guide is bundled in `releases\1.0.4\Forecaster.exe`.
+
+### Additional settings (1.0.4)
+
+- **Настройки → Показывать подсказки** enables/disables native control tooltips and
+  plot-series hover labels immediately and persists the choice per user. It defaults to
+  enabled; F1 help and accessibility descriptions remain available.
+- **Настройки → Связаться с поддержкой…** opens the default mail client addressed to
+  `support@advantage-en.com`, subject `Forecaster`, with a problem-description template
+  and the application version. No email is sent silently.
+- The current diagnostic log is `%LOCALAPPDATA%\Forecaster\update.log`; there is no
+  general application log yet. If it exists, the app asks before attaching it.
+  Standard `mailto:` has no portable attachment mechanism, so automatic log attachment
+  uses a Windows Simple MAPI compose dialog where supported. Otherwise the app opens
+  a normal mailto draft and explicitly shows the log path for manual attachment.
+  No project/source production files are collected. Tests mock the mail client.
+
 ## Windows releases and updates
 
 Build on Windows using Python 3.14 with the dependencies from `requirements-dev.txt`.
@@ -109,10 +140,10 @@ The historical `venv` directory may refer to a different machine; recreate it be
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-.\scripts\release.ps1 -Version 1.0.2 -NotesFile .\release-notes\1.0.2.txt
+.\scripts\release.ps1 -Version 1.0.4 -NotesFile .\release-notes\1.0.4.txt
 ```
 
-The command creates `releases\1.0.2\Forecaster.exe`, `install.ps1`, `install.cmd`,
+The command creates `releases\1.0.4\Forecaster.exe`, `install.ps1`, `install.cmd`,
 `release.json`, and a `version.txt` snapshot. The root `releases\version.txt` contains
 all release descriptions in descending version order. Version headings are
 `## 1.0.0 | YYYY-MM-DD`, followed by plain-text descriptions.
@@ -125,7 +156,7 @@ Double-click `install.cmd` to install without administrator privileges to
 point to the stable `Forecaster.exe` path. To install with PowerShell:
 
 ```powershell
-.\releases\1.0.2\install.ps1
+.\releases\1.0.4\install.ps1
 ```
 
 For development, use the local `releases` directory as the update folder:
@@ -179,7 +210,7 @@ Qt tests run offscreen and isolate settings. Optional real-installer tests use o
 installation/shortcut locations:
 
 ```powershell
-$env:FORECASTER_TEST_RELEASE = (Resolve-Path .\releases\1.0.2).Path
+$env:FORECASTER_TEST_RELEASE = (Resolve-Path .\releases\1.0.4).Path
 python -m unittest tests.test_windows_installer -v
 ```
 

@@ -34,6 +34,8 @@ class PlotWidget(QWidget):
         layout.addWidget(self.canvas)
 
         install_hover_tooltip(self.canvas, self.figure)
+        self.setProperty("helpChapter", "plotting")
+        self.canvas.setToolTip("Обведите точки левой кнопкой для подбора тренда. Отключите Pan / Zoom перед выделением. F1 — справка.")
 
     # ── Public API ───────────────────────────────────────────────────────────────────
 

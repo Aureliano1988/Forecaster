@@ -71,6 +71,8 @@ class WellLocationDialog(QDialog):
 
         self._build_ui()
         self._load_and_draw()
+        from src.ui.help_support import install_help
+        install_help(self, "maps")
 
     # ── UI ────────────────────────────────────────────────────────────────
 

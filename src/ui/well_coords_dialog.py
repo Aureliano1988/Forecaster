@@ -139,6 +139,8 @@ class WellCoordsDialog(QDialog):
 
         self._build_ui()
         self._update_ok_enabled()
+        from src.ui.help_support import install_help
+        install_help(self, "maps")
 
     # ── Public API ────────────────────────────────────────────────────────
 

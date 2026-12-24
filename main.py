@@ -36,6 +36,8 @@ def configure_application(app: QApplication) -> None:
     app.setWindowIcon(QIcon(str(RESOURCE_ROOT / "logo.png")))
     from src.ui.theme import get_theme_manager
     get_theme_manager(app)
+    from src.ui.tooltip_preferences import get_tooltip_preferences
+    get_tooltip_preferences(app)
 
 
 def main() -> None:

@@ -151,6 +151,12 @@ class ChanPlotDialog(QDialog):
         # ── Connections ────────────────────────────────────────────────────
         self._lst.itemSelectionChanged.connect(self._draw)
         self._sld_smooth.valueChanged.connect(self._on_smooth_changed)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_lst": "Выбрать скважины для диагностики ВНФ и производной во времени.",
+            "_sld_smooth": "Окно сглаживания 1–12 месяцев; 1 — без сглаживания.",
+        })
+        install_help(self, "chan")
 
     def _on_smooth_changed(self, val: int) -> None:
         if val <= 1:

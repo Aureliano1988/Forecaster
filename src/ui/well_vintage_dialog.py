@@ -175,6 +175,15 @@ class WellVintageDialog(QDialog):
         self._rb_production.toggled.connect(self._draw)
         self._rb_well_count.toggled.connect(self._draw)
         self._rb_qo_wor.toggled.connect(self._draw)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_lst": "Выбрать скважины для годовых групп. Год определяется первой положительной добычей фазы.",
+            "_cmb_phase": "Выбрать нефть / газ; меняются добыча и год первого положительного значения.",
+            "_rb_production": "Месячные объёмы суммируются по годам начала добычи.",
+            "_rb_well_count": "Количество скважин по году начала добычи; не месячный активный фонд.",
+            "_rb_qo_wor": "Для каждой границы года включить скважины этого и всех предыдущих годов.",
+        })
+        install_help(self, "vintage")
 
     # ── Cache ─────────────────────────────────────────────────────────────────
 

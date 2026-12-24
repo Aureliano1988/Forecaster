@@ -87,6 +87,8 @@ class ObjectInfoDialog(QDialog):
 
         self._build_ui()
         self._populate()
+        from src.ui.help_support import install_help
+        install_help(self, "dashboard")
 
     # ── UI ────────────────────────────────────────────────────────────────
 

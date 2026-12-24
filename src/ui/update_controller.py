@@ -51,6 +51,8 @@ class UpdateDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        from src.ui.help_support import install_help
+        install_help(self, "settings")
 
 
 class UpdateController(QObject):
@@ -75,6 +77,8 @@ class UpdateController(QObject):
         self.button.clicked.connect(lambda: self.check(manual=True))
         window.menuBar().setCornerWidget(self.button, Qt.Corner.TopRightCorner)
         settings_menu = window.menuBar().addMenu("Настройки")
+        self.settings_menu = settings_menu
+        self._settings_menu_action = settings_menu.menuAction()
         settings_menu.addAction("Папка обновлений…", self.choose_folder)
         from src.ui.theme import get_theme_manager
         self.theme_menu = get_theme_manager().add_menu(settings_menu)

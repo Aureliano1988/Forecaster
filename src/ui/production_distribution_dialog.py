@@ -282,6 +282,16 @@ class ProductionDistributionDialog(QDialog):
         self._cmb_param.currentIndexChanged.connect(self._draw)
         self._spn_bins.valueChanged.connect(self._draw)
         self._chk_log.stateChanged.connect(self._draw)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_lst": "Выбрать скважины для гистограммы показателя.",
+            "_cmb_param": "Показатель, вычисляемый отдельно для каждой скважины.",
+            "_spn_bins": "Число интервалов гистограммы; исходные показатели не меняются.",
+            "_spn_min": "Отсечь скважины с показателем ниже заданного значения.",
+            "_chk_cum": "Показать накопленную кривую распределения.",
+            "_chk_log": "Использовать логарифмическое разбиение положительных значений.",
+        })
+        install_help(self, "distribution")
         self._spn_min.valueChanged.connect(self._draw)
         self._chk_cum.stateChanged.connect(self._draw)
 

@@ -61,6 +61,12 @@ class SQLiteImportDialog(QDialog):
         self._build_ui()
         self._update_ok_enabled()
         self.finished.connect(self._on_finished)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_lst_fields": "Выбрать месторождения; Ctrl / Shift — несколько.",
+            "_lst_objects": "Выбрать объекты выбранных месторождений для загрузки истории.",
+        })
+        install_help(self, "import")
 
     # ── Public API ───────────────────────────────────────────────────────
 

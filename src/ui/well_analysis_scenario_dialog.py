@@ -118,6 +118,16 @@ class WellAnalysisScenarioDialog(QDialog):
         self._btn_delete.clicked.connect(self._on_delete)
         self._btn_activate.clicked.connect(self._on_activate)
         btn_close.clicked.connect(self.accept)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_list": "Сценарии приведённой добычи, не прогнозы из инспектора Ctrl+I.",
+            "_btn_new": "Создать пустой сценарий анализа.",
+            "_btn_rename": "Изменить имя сценария анализа.",
+            "_btn_duplicate": "Скопировать выбор скважин, исключения и статистические профили.",
+            "_btn_delete": "Удалить сценарий анализа с подтверждением.",
+            "_btn_activate": "Загрузить этот сценарий в окно приведённой добычи.",
+        })
+        install_help(self, "analysis_scenarios")
 
     # ── List management ─────────────────────────────────────────────────────
 

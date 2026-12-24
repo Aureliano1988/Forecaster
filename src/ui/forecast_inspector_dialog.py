@@ -202,6 +202,21 @@ class ForecastInspectorDialog(QDialog):
         self._btn_ungroup_wells.clicked.connect(self._on_ungroup_wells)
         btn_close.clicked.connect(self.accept)
         self._cmb_phase.currentIndexChanged.connect(self._on_phase_changed)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_tree": "Выберите сценарий; двойной щелчок активирует его. Ctrl / Shift — несколько.",
+            "_cmb_phase": "Фаза выбранного сценария: нефть или газ. Для газа используются DCA-методы.",
+            "_btn_new": "Создать пустой сценарий прогноза.",
+            "_btn_rename": "Переименовать выбранный сценарий или группу.",
+            "_btn_duplicate": "Создать независимую копию выбранного сценария и результатов.",
+            "_btn_delete": "Удалить выбранные сценарии с подтверждением; для группы снять группировку.",
+            "_btn_activate": "Загрузить выбранный сценарий в главное окно.",
+            "_btn_group": "Поместить выбранные сценарии в именованную группу.",
+            "_btn_ungroup_group": "Снять группу, оставив её сценарии.",
+            "_btn_ungroup_wells": "Создать сценарии по скважинам с пересчётом по трендам родительского сценария.",
+            "_btn_toggle_detail": "Показать или скрыть параметры и результаты выбранного сценария.",
+        })
+        install_help(self, "scenarios")
 
     # ── Tree management ─────────────────────────────────────────────────────
 

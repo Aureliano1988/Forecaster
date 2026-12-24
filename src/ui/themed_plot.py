@@ -83,6 +83,22 @@ class FigureCanvasQTAgg(_Canvas):
 
 
 class NavigationToolbar2QT(_Toolbar):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from src.ui.help_support import set_tip
+        for name, text in {
+            "home": "Вернуть исходный вид графика.",
+            "back": "Вернуться к предыдущему масштабу / положению.",
+            "forward": "Повторить переход к следующему виду.",
+            "pan": "Перемещать график мышью. Отключите перед рисованием контуров.",
+            "zoom": "Увеличить выбранный прямоугольник. Отключите перед рисованием контуров.",
+            "configure_subplots": "Настроить поля и расположение областей графика.",
+            "edit_parameters": "Настроить оси, подписи и отображение серий.",
+            "save_figure": "Сохранить изображение текущего графика.",
+        }.items():
+            if name in self._actions:
+                set_tip(self._actions[name], text)
+
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange and hasattr(self, "_actions"):

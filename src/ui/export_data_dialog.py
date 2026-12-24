@@ -269,6 +269,14 @@ class ExportDataDialog(QDialog):
         # Auto-refresh on check changes
         self._lst_sc.itemChanged.connect(self._refresh_preview)
         self._lst_par.itemChanged.connect(self._refresh_preview)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_lst_sc": "Отметить сценарии с рассчитанными месячными прогнозами для таблицы.",
+            "_lst_par": "Отметить показатели, включаемые в столбцы таблицы.",
+            "_table": "Предпросмотр экспортируемых показателей; копирование переносит всю сформированную таблицу.",
+        })
+        btn_refresh.setToolTip("Пересобрать предпросмотр по отмеченным сценариям и параметрам.")
+        install_help(self, "export")
 
     # ── Helpers ─────────────────────────────────────────────────────────
 

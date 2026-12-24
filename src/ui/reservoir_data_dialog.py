@@ -122,6 +122,9 @@ class ReservoirDataDialog(QDialog):
         # ── Paste shortcut ───────────────────────────────────────────
         paste_sc = QShortcut(QKeySequence.StandardKey.Paste, self._table)
         paste_sc.activated.connect(self._paste_from_clipboard)
+        from src.ui.help_support import install_help
+        self._table.setToolTip("STOIIP в т и HCPV в м³ для проекта / сценариев. Ctrl+V — вставка из Excel.")
+        install_help(self, "reservoir")
 
     # ── Public API ──────────────────────────────────────────────────
 

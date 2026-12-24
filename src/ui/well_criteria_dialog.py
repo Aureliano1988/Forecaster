@@ -78,6 +78,13 @@ class _CriteriaRow(QWidget):
         self.btn_remove.setFixedWidth(28)
         self.btn_remove.clicked.connect(on_remove)
         lay.addWidget(self.btn_remove)
+        from src.ui.help_support import set_control_tips
+        set_control_tips(self, {
+            "cmb_type": "Показатель истории, по которому отбираются скважины.",
+            "cmb_cmp": "Сравнение показателя с заданным значением: меньше, больше или равно.",
+            "txt_value": "Порог критерия в единицах выбранного показателя.",
+            "btn_remove": "Удалить это условие отбора; одно условие должно остаться.",
+        })
 
     def criterion_key(self) -> str:
         return _CRITERIA[self.cmb_type.currentIndex()][1]
@@ -151,6 +158,10 @@ class WellCriteriaDialog(QDialog):
         root.addLayout(bottom)
 
         self._update_ui()
+
+        from src.ui.help_support import install_help
+        self._btn_add.setToolTip("Добавить условие отбора (до трёх). Все условия должны выполняться одновременно.")
+        install_help(self, "selection")
 
     # ── Public ────────────────────────────────────────────────────────────
 

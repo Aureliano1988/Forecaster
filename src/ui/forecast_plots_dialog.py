@@ -121,6 +121,8 @@ class _YRow(QWidget):
         self.cmb.setFixedWidth(52)
         lay.addWidget(self.chk, 1)
         lay.addWidget(self.cmb)
+        self.chk.setToolTip(f"Показать показатель «{label}» для выбранных серий.")
+        self.cmb.setToolTip("Назначить показателю левую ось Y1 или правую Y2.")
 
     @property
     def enabled(self) -> bool:
@@ -386,6 +388,21 @@ class ForecastPlotsDialog(QDialog):
         self._chk_hist.stateChanged.connect(self._on_control_changed)
         self._cmb_sc_method.currentIndexChanged.connect(self._on_control_changed)
         self._lst_sc.itemSelectionChanged.connect(self._on_control_changed)
+        from src.ui.help_support import install_help, set_control_tips
+        set_control_tips(self, {
+            "_rb_methods": "Сравнить рассчитанные методы.",
+            "_rb_scenarios": "Сравнить один метод между выбранными сценариями.",
+            "_lst": "Выбрать методы, которые будут показаны на графике.",
+            "_lst_sc": "Выбрать сценарии для сравнения.",
+            "_cmb_sc_method": "Общий метод для сравнения сценариев.",
+            "_cmb_x": "Выбрать величину по оси X, не меняя рассчитанных прогнозов.",
+            "_chk_hist": "Добавить доступную историю добычи к прогнозам.",
+            "_chk_xlog": "Логарифмическая шкала X; неположительные значения не отображаются.",
+            "_chk_y1log": "Логарифмическая шкала левой оси.",
+            "_chk_y2log": "Логарифмическая шкала правой оси.",
+        })
+        btn_pct.setToolTip("Выбрать P10/P50/P90 среди прогнозов, а не среди профилей скважин.")
+        install_help(self, "comparison")
 
         self._draw()
 

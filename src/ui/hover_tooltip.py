@@ -10,6 +10,21 @@ when the set of axes objects changes (e.g. after ``figure.clear()``).
 
 from __future__ import annotations
 
+from PySide6.QtCore import QObject, Slot
+
+
+class _HoverTooltipPreference(QObject):
+    """Qt-owned receiver: automatically disconnected when its canvas is deleted."""
+
+    def __init__(self, canvas, hide):
+        super().__init__(canvas)
+        self._hide = hide
+
+    @Slot(bool)
+    def changed(self, enabled):
+        if not enabled:
+            self._hide()
+
 
 def install_hover_tooltip(canvas, figure) -> None:
     """Attach a hover tooltip to a matplotlib *canvas*.
@@ -25,6 +40,21 @@ def install_hover_tooltip(canvas, figure) -> None:
         "artist_cache": [],
         "cached_axes": [],
     }
+    from src.ui.tooltip_preferences import get_tooltip_preferences
+    preferences = get_tooltip_preferences()
+
+    def _hide():
+        annot = _state["annot"]
+        if annot is not None and annot.get_visible():
+            annot.set_visible(False)
+            _state["last_label"] = ""
+            canvas.draw_idle()
+
+    if preferences is not None:
+        receiver = _HoverTooltipPreference(canvas, _hide)
+        preferences.changed.connect(receiver.changed)
+        # Retain the Python wrapper as well as Qt ownership.
+        canvas._hover_tooltip_preference = receiver
 
     def _ensure_annot(ax):
         """Return a valid annotation on *ax*, creating one if needed."""
@@ -71,6 +101,9 @@ def install_hover_tooltip(canvas, figure) -> None:
         return cache
 
     def _on_move(event):
+        if preferences is not None and not preferences.enabled:
+            _hide()
+            return
         # Suppress tooltip while a mouse button is pressed (e.g. lasso drawing)
         if event.button is not None:
             a = _state["annot"]

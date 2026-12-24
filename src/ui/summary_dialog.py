@@ -77,6 +77,9 @@ class ForecastSummaryDialog(QDialog):
         layout.addLayout(btn_row)
 
         self._populate(saved_results)
+        from src.ui.help_support import install_help
+        self._table.setToolTip("Результаты рассчитанных методов. Щёлкните заголовок для сортировки.")
+        install_help(self, "comparison")
 
     # ── Private ───────────────────────────────────────────────────────────────
 

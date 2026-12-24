@@ -53,6 +53,7 @@ from src.forecasting.monthly import (
 from src.ui.data_panel import DataPanel
 from src.ui.method_panel import MethodPanel
 from src.ui.plot_widget import PlotWidget
+from src.ui.help_support import MAIN_ACTION_TIPS, install_help, set_tip, show_help
 from src.version import APP_VERSION
 
 
@@ -147,11 +148,13 @@ class MainWindow(QMainWindow):
         self.setStatusBar(self.status)
 
         # ── Menu ─────────────────────────────────────────────────────────────
-        menu = self.menuBar()
+        self._menu_bar = self.menuBar()
+        menu = self._menu_bar
 
         def _act(title: str, handler, shortcut: str = "") -> QAction:
             """Helper: create a QAction with optional shortcut and add to this window."""
             a = QAction(title, self)
+            set_tip(a, MAIN_ACTION_TIPS.get(handler.__name__, title))
             if shortcut:
                 a.setShortcut(QKeySequence(shortcut))
             a.triggered.connect(handler)
@@ -225,6 +228,23 @@ class MainWindow(QMainWindow):
         self._update_staging = None
         from src.ui.update_controller import UpdateController
         self._updater = UpdateController(self)
+        from src.ui.application_settings import ApplicationSettings
+        self._settings_actions = ApplicationSettings(self, self._updater.settings_menu)
+        install_help(self, "quickstart", add_button=False)
+        self._help_menu = menu.addMenu("Справка")
+        self._help_menu_action = self._help_menu.menuAction()
+        help_menu = self._help_menu
+        for title, chapter in (
+            ("Содержание… (F1)", "quickstart"),
+            ("Прогнозирование…", "forecasting"),
+            ("Сценарии прогнозов…", "scenarios"),
+            ("Приведённая добыча…", "alignment"),
+            ("Группировка по годам…", "vintage"),
+            ("Клавиши и поиск…", "shortcuts"),
+        ):
+            action = help_menu.addAction(title)
+            set_tip(action, "Открыть соответствующую главу встроенной справки.")
+            action.triggered.connect(lambda checked=False, key=chapter: show_help(self, key))
 
     # ── Application close
 
