@@ -1,10 +1,11 @@
 """Well location dialog — plot well X/Y coordinates with name labels.
 
 Takes an already-resolved ``{well_name: (x, y)}`` mapping (from a text
-file, a SQLite database, or a merge of both — see
-``MainWindow._resolve_all_well_coords()``) and is purely a presentation /
+file or a legacy caller) and is purely a presentation /
 selection component over it. Wells with (0, 0) coordinates are expected to
 already be excluded by whoever resolved the mapping.
+
+ReservoirMapDialog extends these tools with scoped DB welltops and contours.
 """
 
 from __future__ import annotations

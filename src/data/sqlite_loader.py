@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
+from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -149,7 +151,12 @@ def open_connection(db_path: str) -> sqlite3.Connection:
     when done — this avoids repeated file-open and cold-cache overhead.
     """
     try:
-        conn = sqlite3.connect(db_path)
+        path = Path(db_path).absolute()
+        uri = path.as_uri()
+        if str(path).startswith("\\\\"):
+            # Empty URI authority preserves Windows UNC paths in stock SQLite.
+            uri = "file://" + quote(path.as_posix(), safe="/:")
+        conn = sqlite3.connect(uri + "?mode=ro", uri=True, timeout=5)
     except sqlite3.Error as exc:
         raise SQLiteLoaderError(f"Не удалось открыть базу данных: {exc}") from exc
     _configure_connection(conn)
@@ -372,10 +379,13 @@ def fetch_well_coords(
 def build_dataframe_for_objects(
     db_path_or_conn: str | sqlite3.Connection,
     object_specs: list[dict],
-    include_coords: bool = True,
+    include_coords: bool = False,
 ) -> tuple[pd.DataFrame, list[dict], dict[str, tuple[float, float]]]:
-    """Load and combine production data (and optionally coordinates) for
+    """Load and combine production data (and optionally legacy project coordinates) for
     several oilfield/object picks.
+
+    Reservoir maps use spatial_loader / DW_WELL_COORDS independently. Spatial
+    tables are deliberately not required by the default production-only path.
 
     *object_specs* — list of ``{"oilfield_id", "oilfield_name", "object_id",
     "object_name"}`` dicts (as returned by :func:`list_objects`).

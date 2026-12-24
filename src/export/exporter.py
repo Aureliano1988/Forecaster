@@ -117,6 +117,7 @@ def project_payload(
     well_coords_mapping: dict | None = None,
     well_coords_delimiters: dict | None = None,
     sqlite_sources: list[dict] | None = None,
+    map_context: dict | None = None,
 ) -> dict:
     """Build all persistable project state, without volatile save timestamps.
 
@@ -157,6 +158,7 @@ def project_payload(
         "well_coords_mapping": well_coords_mapping or {},
         "well_coords_delimiters": well_coords_delimiters or {},
         "sqlite_sources": sqlite_sources or [],
+        "map_context": map_context or {},
     }
     return data
 
@@ -302,4 +304,5 @@ def load_fcst_file(path: str | Path) -> dict:
         "well_coords_mapping": data.get("well_coords_mapping", {}),
         "well_coords_delimiters": data.get("well_coords_delimiters", {}),
         "sqlite_sources": data.get("sqlite_sources", []),
+        "map_context": data.get("map_context", {}),
     }

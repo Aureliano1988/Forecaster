@@ -115,7 +115,7 @@ diagnostics, maps, dashboards, comparison, export, project files, themes, and up
 In the main analysis dialogs, the **Справка** button or **F1** opens the relevant chapter.
 In the main window, F1 follows the panel in focus. In help, **Ctrl+F** focuses the
 title/body chapter search; **Esc** closes only help. Internal links navigate between
-chapters without internet access. The guide is bundled in `releases\1.0.4\Forecaster.exe`.
+chapters without internet access. The guide is bundled in `releases\1.0.5\Forecaster.exe`.
 
 ### Additional settings (1.0.4)
 
@@ -132,6 +132,32 @@ chapters without internet access. The guide is bundled in `releases\1.0.4\Foreca
   a normal mailto draft and explicitly shows the log path for manual attachment.
   No project/source production files are collected. Tests mock the mail client.
 
+## Reservoir maps (1.0.5)
+
+Database maps read reservoir-level welltops from `DW_WELL_COORDS`, not project-specific
+`DW_PR_COORDS`. Production import does not require spatial tables. Open the main map or
+map selection in adjusted production/distribution, choose **Источник / пласт**, and select
+**Проект контуров** when more than one historical project exists. Nothing is selected
+silently across multiple reservoirs/projects.
+
+Contours come from `DW_PR_LINE.COORDS` (little-endian float64 XY pairs), partitioned by
+`DW_PR_LINE_BIT.BIT_ORD / NCOUNT / BCLOSED`. Separate parts are not joined; corrupt lines
+produce warnings without hiding valid welltops. Coordinates stay in their original planar
+system. File coordinates are a separate source, not a name-based override of DB welltops.
+
+Maps load in background workers with read-only SQLite connections and a bounded session
+cache. **Обновить** invalidates the source cache; layer and label controls change visibility.
+Contours-only maps are supported. Lasso selects only unambiguous wells available in the
+calling list. Optional `.fcst` map context stores source/reservoir/project choices and
+import name aliases, not geometry. Existing project files remain supported.
+
+Opt-in checks against a real source database (read-only):
+
+```powershell
+$env:FORECASTER_TEST_SPATIAL_DB = (Resolve-Path .\KIN_BN_BUR.sqldb).Path
+python -m unittest tests.test_spatial.RealSpatialDatabaseTests -v
+```
+
 ## Windows releases and updates
 
 Build on Windows using Python 3.14 with the dependencies from `requirements-dev.txt`.
@@ -140,10 +166,10 @@ The historical `venv` directory may refer to a different machine; recreate it be
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-.\scripts\release.ps1 -Version 1.0.4 -NotesFile .\release-notes\1.0.4.txt
+.\scripts\release.ps1 -Version 1.0.5 -NotesFile .\release-notes\1.0.5.txt
 ```
 
-The command creates `releases\1.0.4\Forecaster.exe`, `install.ps1`, `install.cmd`,
+The command creates `releases\1.0.5\Forecaster.exe`, `install.ps1`, `install.cmd`,
 `release.json`, and a `version.txt` snapshot. The root `releases\version.txt` contains
 all release descriptions in descending version order. Version headings are
 `## 1.0.0 | YYYY-MM-DD`, followed by plain-text descriptions.
@@ -156,7 +182,7 @@ Double-click `install.cmd` to install without administrator privileges to
 point to the stable `Forecaster.exe` path. To install with PowerShell:
 
 ```powershell
-.\releases\1.0.4\install.ps1
+.\releases\1.0.5\install.ps1
 ```
 
 For development, use the local `releases` directory as the update folder:
@@ -210,7 +236,7 @@ Qt tests run offscreen and isolate settings. Optional real-installer tests use o
 installation/shortcut locations:
 
 ```powershell
-$env:FORECASTER_TEST_RELEASE = (Resolve-Path .\releases\1.0.4).Path
+$env:FORECASTER_TEST_RELEASE = (Resolve-Path .\releases\1.0.5).Path
 python -m unittest tests.test_windows_installer -v
 ```
 

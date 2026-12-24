@@ -99,6 +99,9 @@ class MainWindow(QMainWindow):
         # only — the extracted rows themselves are re-read from the DB on
         # project reopen, not stored in the project file)
         self._sqlite_sources: list[dict] = []
+        from src.data.spatial_service import SpatialService
+        self._spatial_service = SpatialService()
+        self._map_context: dict = {}
 
         # Plot overlay references (for in-place update)
         self._trend_line = None
@@ -262,6 +265,7 @@ class MainWindow(QMainWindow):
             well_coords_mapping=self._well_coords_mapping,
             well_coords_delimiters=self._well_coords_delimiters,
             sqlite_sources=self._sqlite_sources,
+            map_context=self._map_context,
         )
         return json.dumps(payload, sort_keys=True, ensure_ascii=False)
 
@@ -305,6 +309,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self._updater.stop()
+        self._close_map_dialog()
         event.accept()
 
     # ── Close project ──────────────────────────────────
@@ -339,6 +344,9 @@ class MainWindow(QMainWindow):
         self._well_coords_mapping   = {}
         self._well_coords_delimiters = {}
         self._sqlite_sources        = []
+        self._map_context           = {}
+        self._spatial_service.clear()
+        self._close_map_dialog()
         self._update_well_coords_ui()
 
         # Reset UI
@@ -485,6 +493,10 @@ class MainWindow(QMainWindow):
         else:
             self.df = new_df
             self._source_files = new_paths
+            self._sqlite_sources = []
+            self._map_context = {}
+            self._spatial_service.clear()
+            self._close_map_dialog()
             action_msg = "Данные загружены"
 
         wells = sorted(str(w) for w in self.df[COL_WELL].unique() if pd.notna(w))
@@ -517,6 +529,7 @@ class MainWindow(QMainWindow):
         self._update_window_title()
         self._refresh_scenario_combo()
         self._update_forecast_date()
+        self._update_well_coords_ui()
         return append
 
     def _on_load_sqlite(self) -> None:
@@ -537,18 +550,17 @@ class MainWindow(QMainWindow):
         if append is None:
             return  # user cancelled the append/replace prompt
 
-        entry = {"db_path": db_path, "objects": dlg.result_object_specs()}
+        entry = {"db_path": db_path, "objects": dlg.result_object_specs(),
+                 "well_aliases": dlg.result_well_aliases()}
         if append:
             self._sqlite_sources.append(entry)
         else:
             self._sqlite_sources = [entry]
         self._update_well_coords_ui()
 
-        n_coords = len(dlg.result_well_coords())
-        if n_coords:
-            self.status.showMessage(
-                f"Загружено координат скважин из БД: {n_coords}", 5000
-            )
+        self._spatial_service.clear()
+        self._close_map_dialog()
+        self.status.showMessage("История загружена. Карта автоматически загрузит координаты вскрытия и контуры выбранного пласта.", 6000)
 
     # ── Well selection → plot
 
@@ -2291,7 +2303,7 @@ class MainWindow(QMainWindow):
             self.df,
             well_analysis_scenarios=self._well_analysis_scenarios,
             parent=self,
-            well_coords=self._resolve_all_well_coords(),
+            map_dialog_factory=self._create_map_dialog if self._sqlite_sources or self._well_coords_path else None,
         )
         self._well_alignment_dlg.finished.connect(self._on_well_alignment_closed)
         self._well_alignment_dlg.show()
@@ -2328,7 +2340,7 @@ class MainWindow(QMainWindow):
         dlg = ProductionDistributionDialog(
             self.df,
             parent=self,
-            well_coords=self._resolve_all_well_coords(),
+            map_dialog_factory=self._create_map_dialog if self._sqlite_sources or self._well_coords_path else None,
         )
         dlg.exec()
 
@@ -2354,6 +2366,8 @@ class MainWindow(QMainWindow):
         self._well_coords_path = dlg.result_file_path()
         self._well_coords_mapping = dlg.result_mapping()
         self._well_coords_delimiters = dlg.result_delimiters()
+        self._spatial_service.clear()
+        self._close_map_dialog()
         self._update_well_coords_ui()
         import os
         self.status.showMessage(
@@ -2366,67 +2380,46 @@ class MainWindow(QMainWindow):
         self._act_show_wells.setVisible(has_coords)
         self.data_panel.set_map_button_visible(has_coords)
 
-    def _resolve_all_well_coords(self) -> dict[str, tuple[float, float]]:
-        """Merge well coordinates from every loaded source (SQLite + file).
+    def _create_map_dialog(self, parent=None, selection_mode=False, initial_selection=None, eligible_wells=None):
+        from src.data.spatial import build_map_sources
+        from src.ui.reservoir_map_dialog import ReservoirMapDialog
+        sources = build_map_sources(self._sqlite_sources, self._well_coords_path,
+                                    self._well_coords_mapping, self._well_coords_delimiters)
+        dialog = ReservoirMapDialog(
+            parent=parent or self, selection_mode=selection_mode, initial_selection=initial_selection,
+            sources=sources, map_context=self._map_context, service=self._spatial_service,
+            eligible_wells=eligible_wells,
+        )
+        dialog.context_changed.connect(self._set_map_context)
+        # The initial unambiguous source can be selected during construction.
+        self._set_map_context(dialog.map_context())
+        return dialog
 
-        Re-derives everything on demand from already-persisted references
-        (``self._sqlite_sources``, ``self._well_coords_path``) — no
-        coordinate values are cached in the project itself. File-based
-        coordinates win over SQLite-derived ones on a name collision, since
-        loading a coordinates file is a deliberate, explicit user action.
-        """
-        coords: dict[str, tuple[float, float]] = {}
-        if self._sqlite_sources:
-            from src.data.sqlite_loader import (
-                SQLiteLoaderError,
-                fetch_well_coords,
-                open_connection,
-            )
-            # Group by db_path so entries sharing a database reuse one
-            # connection instead of reopening the file per entry.
-            entries_by_db: dict[str, list[dict]] = {}
-            for entry in self._sqlite_sources:
-                entries_by_db.setdefault(entry["db_path"], []).append(entry)
-            for db_path, entries in entries_by_db.items():
-                try:
-                    conn = open_connection(db_path)
-                except SQLiteLoaderError:
-                    continue
-                try:
-                    for entry in entries:
-                        try:
-                            coords.update(fetch_well_coords(conn, entry["objects"]))
-                        except SQLiteLoaderError:
-                            continue
-                finally:
-                    conn.close()
-        if self._well_coords_path:
-            from src.ui.well_coords_dialog import resolve_file_well_coords
-            file_coords = resolve_file_well_coords(
-                self._well_coords_path,
-                self._well_coords_mapping,
-                self._well_coords_delimiters,
-            )
-            coords.update(file_coords)
-        return coords
+    def _set_map_context(self, context):
+        self._map_context = context
+
+    def _close_map_dialog(self):
+        dialog = getattr(self, "_well_location_dlg", None)
+        if dialog is not None:
+            dialog.close()
+            dialog.deleteLater()
+        self._well_location_dlg = None
 
     def _on_select_wells_on_map(self) -> None:
         """Select wells for the main well list via a contour on the map."""
-        coords = self._resolve_all_well_coords()
-        if not coords:
-            self.status.showMessage("Координаты скважин не загружены", 3000)
-            return
-        from src.ui.well_location_dialog import WellLocationDialog
         cur = self.data_panel.get_selected_wells()
-        dlg = WellLocationDialog(
-            coords,
-            parent=self,
+        dlg = self._create_map_dialog(
             selection_mode=True,
             initial_selection=cur,
+            eligible_wells=[self.data_panel.well_list.item(i).text()
+                            for i in range(self.data_panel.well_list.count())],
         )
-        if dlg.exec() != WellLocationDialog.DialogCode.Accepted:
-            return
-        matched = dlg.result_selected_wells()
+        try:
+            if dlg.exec() != dlg.DialogCode.Accepted:
+                return
+            matched = dlg.result_selected_wells()
+        finally:
+            dlg.deleteLater()
         self.data_panel.apply_well_filter(matched)
         self.status.showMessage(f"Выбрано на карте: {len(matched)} скважин", 5000)
 
@@ -2437,18 +2430,8 @@ class MainWindow(QMainWindow):
         map window is already open, it is refreshed and brought to front
         instead of opening a duplicate.
         """
-        coords = self._resolve_all_well_coords()
-        if not coords:
-            self.status.showMessage("Координаты скважин не загружены", 3000)
-            return
-        dlg = getattr(self, "_well_location_dlg", None)
-        if dlg is not None:
-            dlg.close()
-        from src.ui.well_location_dialog import WellLocationDialog
-        self._well_location_dlg = WellLocationDialog(
-            coords,
-            parent=self,
-        )
+        self._close_map_dialog()
+        self._well_location_dlg = self._create_map_dialog()
         self._well_location_dlg.finished.connect(self._on_well_location_closed)
         self._well_location_dlg.show()
         self._well_location_dlg.raise_()
@@ -2456,7 +2439,10 @@ class MainWindow(QMainWindow):
 
     def _on_well_location_closed(self) -> None:
         """Drop the reference once the well-location window is closed."""
+        dialog = getattr(self, "_well_location_dlg", None)
         self._well_location_dlg = None
+        if dialog is not None:
+            dialog.deleteLater()
 
     def _compute_scenario_hist(self, sc) -> "dict | None":
         """Compute hist_data dict for a scenario's well selection.
@@ -2836,6 +2822,7 @@ class MainWindow(QMainWindow):
     def _open_project(self, fcst_path: str) -> None:
         """Open from either the menu or a restart command-line argument."""
         import os
+        from PySide6.QtWidgets import QFileDialog
         if not self._confirm_save_changes("Открыть проект"):
             return
         from src.export.exporter import load_fcst_file
@@ -2845,6 +2832,10 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Ошибка", f"Не удалось открыть проект: {exc}")
             return
 
+        self._close_map_dialog()
+        self._spatial_service.clear()
+        from src.data.spatial import normalise_map_context, relocate_map_context
+        map_context = normalise_map_context(project.get("map_context", {}))
         src_paths: list[str] = project["source_files"]
         scenarios: list[ForecastScenario] = project["scenarios"]
         # Scenario 0 provides the initial well selection
@@ -2893,6 +2884,8 @@ class MainWindow(QMainWindow):
         sqlite_sources: list[dict] = project.get("sqlite_sources", [])
         resolved_sqlite_sources: list[dict] = []
         for entry in sqlite_sources:
+            restored_entry = dict(entry)
+            resolved_sqlite_sources.append(restored_entry)
             db_path = entry.get("db_path", "")
             objects = entry.get("objects", [])
             resolved_db_path = db_path
@@ -2915,15 +2908,20 @@ class MainWindow(QMainWindow):
                         continue
                 else:
                     continue
+            restored_entry["db_path"] = resolved_db_path
+            if resolved_db_path != db_path:
+                map_context = relocate_map_context(map_context, db_path, resolved_db_path)
             try:
                 from src.data.sqlite_loader import build_dataframe_for_objects
                 df_sql, _conflicts, _well_coords = build_dataframe_for_objects(
                     resolved_db_path, objects, include_coords=False
                 )
                 loaded_dfs.append(df_sql)
+                restored_entry.setdefault("well_aliases", {
+                    str(item["well_id"]): item["new_name"] for item in _conflicts
+                })
             except Exception:
                 continue
-            resolved_sqlite_sources.append({"db_path": resolved_db_path, "objects": objects})
 
         # Merge all loaded dataframes
         if loaded_dfs:
@@ -2955,6 +2953,7 @@ class MainWindow(QMainWindow):
         self._well_coords_mapping      = project.get("well_coords_mapping", {})
         self._well_coords_delimiters   = project.get("well_coords_delimiters", {})
         self._sqlite_sources           = resolved_sqlite_sources
+        self._map_context              = map_context
         self._update_well_coords_ui()
 
         # Load scenario 0 into working buffers (no commit needed — nothing to commit)
@@ -3039,6 +3038,7 @@ class MainWindow(QMainWindow):
                 well_coords_mapping=self._well_coords_mapping,
                 well_coords_delimiters=self._well_coords_delimiters,
                 sqlite_sources=self._sqlite_sources,
+                map_context=self._map_context,
             )
             self._act_project_info.setEnabled(True)
             self._current_save_path = path

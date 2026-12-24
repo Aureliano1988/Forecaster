@@ -57,6 +57,7 @@ class SQLiteImportDialog(QDialog):
         self._object_specs: list[dict] = []    # accepted selection
         self._result_df = None
         self._result_well_coords: dict[str, tuple[float, float]] = {}
+        self._well_aliases = {}
 
         self._build_ui()
         self._update_ok_enabled()
@@ -80,8 +81,11 @@ class SQLiteImportDialog(QDialog):
         return self._object_specs
 
     def result_well_coords(self) -> dict[str, tuple[float, float]]:
-        """Well coordinates loaded from DW_PR_COORDS alongside production data."""
+        """Compatibility API; reservoir geometry is loaded separately by the map."""
         return self._result_well_coords
+
+    def result_well_aliases(self):
+        return dict(self._well_aliases)
 
     # ── Construction ─────────────────────────────────────────────────────
 
@@ -260,7 +264,7 @@ class SQLiteImportDialog(QDialog):
 
         try:
             df, conflicts, well_coords = build_dataframe_for_objects(
-                self._conn, selected_specs, include_coords=True
+                self._conn, selected_specs, include_coords=False
             )
         except SQLiteLoaderError as exc:
             QMessageBox.critical(self, "Ошибка загрузки", str(exc))
@@ -288,6 +292,7 @@ class SQLiteImportDialog(QDialog):
             for s in selected_specs
         ]
         self._result_df = df
+        self._well_aliases = {str(item["well_id"]): item["new_name"] for item in conflicts}
         self._result_well_coords = well_coords
         self.accept()
 

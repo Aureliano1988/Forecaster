@@ -66,12 +66,14 @@ class WellAlignmentDialog(QDialog):
         well_analysis_scenarios: list | None = None,
         parent=None,
         well_coords: dict[str, tuple[float, float]] | None = None,
+        map_dialog_factory=None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Приведённая добыча по скважинам")
         self.resize(1340, 720)
         self._df = df
         self._coords = well_coords or {}
+        self._map_dialog_factory = map_dialog_factory
 
         # Scenario state
         self._scenarios: list[WellAnalysisScenario] = list(
@@ -211,7 +213,7 @@ class WellAlignmentDialog(QDialog):
         btn_filter = QPushButton("Список\u2026")
         btn_filter.clicked.connect(self._load_filter)
         nav_row.addWidget(btn_filter)
-        if self._coords:
+        if self._coords or self._map_dialog_factory:
             btn_map = QPushButton("На карте\u2026")
             btn_map.setToolTip("Выбрать скважины контуром на карте")
             btn_map.clicked.connect(self._on_select_on_map)
@@ -838,13 +840,20 @@ class WellAlignmentDialog(QDialog):
     def _on_select_on_map(self) -> None:
         from src.ui.well_location_dialog import WellLocationDialog
         cur = [item.text() for item in self._lst.selectedItems()]
-        dlg = WellLocationDialog(
-            self._coords,
-            parent=self, selection_mode=True, initial_selection=cur,
-        )
-        if dlg.exec() != WellLocationDialog.DialogCode.Accepted:
-            return
-        self._apply_well_selection(dlg.result_selected_wells())
+        if self._map_dialog_factory:
+            dlg = self._map_dialog_factory(
+                parent=self, selection_mode=True, initial_selection=cur,
+                eligible_wells=[self._lst.item(i).text() for i in range(self._lst.count())],
+            )
+        else:
+            dlg = WellLocationDialog(self._coords, parent=self, selection_mode=True, initial_selection=cur)
+        try:
+            if dlg.exec() != WellLocationDialog.DialogCode.Accepted:
+                return
+            matched = dlg.result_selected_wells()
+        finally:
+            dlg.deleteLater()
+        self._apply_well_selection(matched)
 
     @staticmethod
     def _read_well_list(path: str) -> list[str]:

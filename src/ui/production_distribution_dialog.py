@@ -56,12 +56,14 @@ class ProductionDistributionDialog(QDialog):
         df: pd.DataFrame,
         parent=None,
         well_coords: dict[str, tuple[float, float]] | None = None,
+        map_dialog_factory=None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Распределение")
         self.resize(1100, 650)
         self._df = df
         self._coords = well_coords or {}
+        self._map_dialog_factory = map_dialog_factory
 
         # Per-well metrics: {param_key: {well: value}}
         self._well_metrics: dict[str, dict[str, float]] = {}
@@ -197,7 +199,7 @@ class ProductionDistributionDialog(QDialog):
         btn_criteria.clicked.connect(self._on_criteria)
         gw_lay.addWidget(btn_criteria)
 
-        if self._coords:
+        if self._coords or self._map_dialog_factory:
             btn_map = QPushButton("Выбрать на карте\u2026")
             btn_map.clicked.connect(self._on_select_on_map)
             gw_lay.addWidget(btn_map)
@@ -320,13 +322,20 @@ class ProductionDistributionDialog(QDialog):
     def _on_select_on_map(self) -> None:
         from src.ui.well_location_dialog import WellLocationDialog
         cur = [item.text() for item in self._lst.selectedItems()]
-        dlg = WellLocationDialog(
-            self._coords,
-            parent=self, selection_mode=True, initial_selection=cur,
-        )
-        if dlg.exec() != WellLocationDialog.DialogCode.Accepted:
-            return
-        self._apply_well_selection(dlg.result_selected_wells())
+        if self._map_dialog_factory:
+            dlg = self._map_dialog_factory(
+                parent=self, selection_mode=True, initial_selection=cur,
+                eligible_wells=[self._lst.item(i).text() for i in range(self._lst.count())],
+            )
+        else:
+            dlg = WellLocationDialog(self._coords, parent=self, selection_mode=True, initial_selection=cur)
+        try:
+            if dlg.exec() != WellLocationDialog.DialogCode.Accepted:
+                return
+            matched = dlg.result_selected_wells()
+        finally:
+            dlg.deleteLater()
+        self._apply_well_selection(matched)
 
     # ── Filter from file ──────────────────────────────────────
 
